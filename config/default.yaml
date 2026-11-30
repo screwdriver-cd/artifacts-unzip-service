@@ -11,12 +11,14 @@ queue:
     options:
       password: a-secure-password
       tls: false
+      protocol: 2
     database: 0
   redisClusterConnection:
     hosts: []
     options:
       password: a-secure-password
       tls: false
+      protocol: 2
     slotsRefreshTimeout: 1000
   prefix: ""
 
