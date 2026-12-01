@@ -65,7 +65,9 @@ describe('redis config', () => {
             host: '127.0.0.0',
             tls: true,
             password: 'abcd',
-            database: 0
+            database: 0,
+            protocol: 2,
+            disableClientInfo: true
         });
         assert.equal(redisConfig.queueNamespace, 'resque');
         assert.equal(redisConfig.queuePrefix, 'test');
@@ -82,13 +84,67 @@ describe('redis config', () => {
 
         assert.deepEqual(redisConfig.connectionDetails.redisOptions, {
             tls: true,
-            password: 'abcd'
+            password: 'abcd',
+            protocol: 2,
+            disableClientInfo: true
         });
         assert.equal(redisConfig.connectionDetails.redisClusterHosts[0], '127.0.0.0:4321');
         assert.equal(redisConfig.connectionDetails.redisClusterHosts[1], '127.0.0.0:4322');
         assert.equal(redisConfig.connectionDetails.redisClusterHosts[2], '127.0.0.0:4323');
         assert.equal(redisConfig.queueNamespace, 'resque:{screwdriver-resque}');
         assert.equal(redisConfig.queuePrefix, 'test');
+    });
+
+    it('uses RESP3 for a redis connection when configured as a string', () => {
+        const testQueueConfig = {
+            ...queueConfig,
+            redisConnection: {
+                ...queueConfig.redisConnection,
+                options: { ...queueConfig.redisConnection.options, protocol: '3' }
+            }
+        };
+
+        configMock.get.returns(testQueueConfig);
+
+        /* eslint-disable global-require */
+        const redisConfig = require('../../config/redis');
+
+        assert.equal(redisConfig.connectionDetails.redisOptions.protocol, 3);
+        assert.isTrue(redisConfig.connectionDetails.redisOptions.disableClientInfo);
+    });
+
+    it('uses RESP3 for a redisCluster connection when configured', () => {
+        const testQueueConfig = {
+            ...queueConfig,
+            connectionType: 'redisCluster',
+            redisClusterConnection: {
+                ...queueConfig.redisClusterConnection,
+                options: { ...queueConfig.redisClusterConnection.options, protocol: 3 }
+            }
+        };
+
+        configMock.get.returns(testQueueConfig);
+
+        /* eslint-disable global-require */
+        const redisConfig = require('../../config/redis');
+
+        assert.equal(redisConfig.connectionDetails.redisOptions.protocol, 3);
+        assert.isTrue(redisConfig.connectionDetails.redisOptions.disableClientInfo);
+    });
+
+    it('rejects a Redis protocol other than RESP2 or RESP3', () => {
+        const testQueueConfig = {
+            ...queueConfig,
+            redisConnection: {
+                ...queueConfig.redisConnection,
+                options: { ...queueConfig.redisConnection.options, protocol: '4' }
+            }
+        };
+
+        configMock.get.returns(testQueueConfig);
+
+        /* eslint-disable global-require */
+        assert.throws(() => require('../../config/redis'), /Redis protocol '4' is not supported/);
     });
 
     it('throws exception if unkown connectionType is specified', async () => {
